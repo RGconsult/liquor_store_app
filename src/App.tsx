@@ -34,9 +34,15 @@ import { fetchProducts, fetchCategories } from './services/api';
 import { Product, LiquorCategory } from './types';
 import { lightColors, ColorPalette } from './theme';
 
+// Tabs that genuinely need an account (cart/checkout/account/wishlist/notifications/chat).
+// Guests may hit them, but we swap in the sign-in screen inline — Apple
+// guideline 5.1.1(v) only allows login gating for account-based features.
+const ACCOUNT_TABS = new Set(['cart', 'checkout', 'account', 'wishlist', 'notifications', 'chat']);
+
 export const MainApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState('home');
   const { registerOnAdd } = useCart();
+  const { user } = useAuth();
   const { colors, resolvedScheme } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [products, setProducts] = useState<Product[]>([]);
@@ -164,6 +170,13 @@ export const MainApp: React.FC = () => {
             </View>
           )}
 
+          {!user && ACCOUNT_TABS.has(activeTab) && (
+            <AuthGateScreen
+              promptMessage="Sign in or create an account to use this feature."
+              hideGuestOption
+            />
+          )}
+
           {(!isLoading && (products.length > 0 || !loadError)) && activeTab === 'home' && (
             <HomeScreen
               products={products}
@@ -186,32 +199,32 @@ export const MainApp: React.FC = () => {
             />
           )}
 
-          {activeTab === 'cart' && (
+          {user && activeTab === 'cart' && (
             <CartScreen
               onNavigateCheckout={() => goToTab('checkout')}
               onNavigateCatalog={() => goToTab('catalog')}
             />
           )}
 
-          {activeTab === 'checkout' && (
+          {user && activeTab === 'checkout' && (
             <CheckoutScreen
               onNavigateHome={() => goToTab('home')}
               onNavigateAccount={() => goToTab('account')}
             />
           )}
 
-          {activeTab === 'account' && (
+          {user && activeTab === 'account' && (
             <AccountScreen
               products={products}
               onQuickView={(p) => setQuickViewProduct(p)}
             />
           )}
 
-          {activeTab === 'notifications' && <NotificationsScreen />}
+          {user && activeTab === 'notifications' && <NotificationsScreen />}
 
-          {activeTab === 'chat' && <ChatScreen />}
+          {user && activeTab === 'chat' && <ChatScreen />}
 
-          {activeTab === 'wishlist' && (
+          {user && activeTab === 'wishlist' && (
             <WishlistScreen
               products={products}
               onQuickView={(p) => setQuickViewProduct(p)}
@@ -285,7 +298,7 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
 // is reachable — shows the sign-in/sign-up form until that's true. A brand new
 // signup is then walked through a one-time appearance choice before entering.
 const AuthGate: React.FC = () => {
-  const { user, isLoading, justSignedUp, clearJustSignedUp } = useAuth();
+  const { user, isLoading, justSignedUp, isGuest, clearJustSignedUp } = useAuth();
   const { applyRemoteMode, systemColors } = useTheme();
 
   // Once we know who's signed in, adopt whatever appearance they'd already
@@ -305,7 +318,10 @@ const AuthGate: React.FC = () => {
     );
   }
 
-  if (!user) {
+  // Apple guideline 5.1.1(v): browsing is not an account-based feature, so
+  // guests can enter the app without signing in. The gate still shows only
+  // when neither signed-in nor guest mode is active.
+  if (!user && !isGuest) {
     return <AuthGateScreen />;
   }
 
@@ -313,8 +329,12 @@ const AuthGate: React.FC = () => {
     return <ThemeChoiceScreen onDone={clearJustSignedUp} />;
   }
 
+  // Guests get a per-device cart namespace so nothing leaks across accounts
+  // if they later sign in — the cart is still cleared on sign-in by design.
+  const cartUserId = user?.id ?? 'guest';
+
   return (
-    <CartProvider userId={user.id}>
+    <CartProvider userId={cartUserId}>
       <WishlistProvider>
         <NotificationProvider>
           <ChatProvider>

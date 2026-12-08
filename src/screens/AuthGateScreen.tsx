@@ -9,8 +9,17 @@ import { useTheme } from '../context/ThemeContext';
 // Shown before anyone is signed in, so there's no account/device preference
 // to honor yet — always follows the phone's actual system appearance,
 // regardless of whatever theme a previous user of this device last chose.
-export const AuthGateScreen: React.FC = () => {
-  const { login, signup } = useAuth();
+interface AuthGateScreenProps {
+  // Shown above the form when the screen appears inline because a tab needs an
+  // account; omit for the full-app gate where no explanation is needed.
+  promptMessage?: string;
+  // Hides the "Continue as Guest" link when the screen is shown inline — the
+  // user is already in guest mode and reached this screen to sign up.
+  hideGuestOption?: boolean;
+}
+
+export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ promptMessage, hideGuestOption }) => {
+  const { login, signup, continueAsGuest } = useAuth();
   const { systemColors: colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -99,7 +108,9 @@ export const AuthGateScreen: React.FC = () => {
           {isLoginMode ? 'Welcome Back' : 'Create Cellar Account'}
         </Text>
         <Text style={styles.authSub}>
-          {isLoginMode
+          {promptMessage
+            ? promptMessage
+            : isLoginMode
             ? 'Sign in to browse and shop the collection'
             : 'Join Rwanda premier spirits membership club'}
         </Text>
@@ -235,6 +246,16 @@ export const AuthGateScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {!hideGuestOption && (
+        <TouchableOpacity
+          onPress={continueAsGuest}
+          style={{ marginTop: 20, alignItems: 'center' }}
+          accessibilityRole="button"
+        >
+          <Text style={styles.guestLink}>Continue Browsing as Guest</Text>
+        </TouchableOpacity>
+      )}
 
       <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} style={{ marginTop: 20, alignItems: 'center' }}>
         <Text style={styles.privacyLink}>Privacy Policy</Text>
@@ -373,6 +394,12 @@ const createStyles = (colors: ColorPalette) => StyleSheet.create({
     color: colors.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  guestLink: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   privacyLink: {
     color: colors.textMuted,

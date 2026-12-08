@@ -9,6 +9,7 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   justSignedUp: boolean;
+  isGuest: boolean;
   clearJustSignedUp: () => void;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   signup: (name: string, email: string, password: string, dateOfBirth: string) => Promise<{ ok: boolean; error?: string }>;
@@ -16,6 +17,8 @@ interface AuthContextType {
   deleteAccount: () => Promise<{ ok: boolean; error?: string }>;
   refreshMe: () => Promise<void>;
   setSession: (user: User, token: string) => Promise<void>;
+  continueAsGuest: () => void;
+  endGuestMode: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,7 +29,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(() => getItem('rv_jwt_token'));
   const [isLoading, setIsLoading] = useState(true);
   const [justSignedUp, setJustSignedUp] = useState(false);
+  const [isGuest, setIsGuest] = useState<boolean>(() => getItem('rv_guest_mode') === 'true');
   const clearJustSignedUp = () => setJustSignedUp(false);
+
+  const continueAsGuest = () => {
+    setItem('rv_guest_mode', 'true').catch(() => {});
+    setIsGuest(true);
+  };
+
+  const endGuestMode = () => {
+    removeItem('rv_guest_mode').catch(() => {});
+    setIsGuest(false);
+  };
 
   const refreshMe = useCallback(async () => {
     try {
@@ -56,6 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setSession = async (nextUser: User, nextToken: string) => {
     await setItem('rv_jwt_token', nextToken);
+    await removeItem('rv_guest_mode').catch(() => {});
+    setIsGuest(false);
     setToken(nextToken);
     setUser(nextUser);
     await refreshMe();
@@ -108,7 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, coupons, token, isLoading, justSignedUp, clearJustSignedUp, login, signup, logout, deleteAccount, refreshMe, setSession }}
+      value={{ user, coupons, token, isLoading, justSignedUp, isGuest, clearJustSignedUp, login, signup, logout, deleteAccount, refreshMe, setSession, continueAsGuest, endGuestMode }}
     >
       {children}
     </AuthContext.Provider>
