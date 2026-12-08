@@ -2,7 +2,7 @@
   "expo": {
     "name": "Wine & Liquor Joint",
     "slug": "wine-and-liquor-joint",
-    "version": "1.0.1",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#080706",
